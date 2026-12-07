@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#5b1015">
+  <title>SIMRAYA — Sistem Manajemen RM Minang Raya</title>
+  <link rel="stylesheet" href="assets/style.css">
+  <script src="assets/app.js" defer></script>
+</head>
+<body>
+  <section id="login-screen" class="login-screen" aria-labelledby="login-title">
+    <div class="login-brand">
+      <img src="assets/logo.png" alt="SIMRAYA Rumah Makan Minang Raya">
+      <p>Sistem Manajemen Operasional<br>Rumah Makan Minang Raya</p>
+    </div>
+    <div class="login-card">
+      <p class="overline">SELAMAT DATANG</p>
+      <h1 id="login-title">Masuk ke SIMRAYA</h1>
+      <p>Gunakan akun yang sudah dibuat untuk mengelola outlet.</p>
+      <form id="login-form" class="login-form">
+        <label>Username<input name="username" autocomplete="username" required></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+        <p id="login-error" class="form-error" role="alert"></p>
+        <button class="button button-primary" type="submit">Masuk</button>
+      </form>
+    </div>
+  </section>
+
+  <div id="app" class="app" hidden>
+    <aside class="sidebar">
+  <div class="side-logo">
+    <img src="assets/logo.png" alt="SIMRAYA Rumah Makan Minang Raya">
+  </div>
+
+  <!-- PROFIL PENGGUNA -->
+  <div class="sidebar-profile">
+    <button type="button" class="sidebar-profile-button" data-action="sidebarprofiletoggle">
+      <div class="sidebar-avatar" id="sidebar-avatar">U</div>
+
+      <div class="sidebar-profile-info">
+        <strong id="sidebar-profile-name">Nama Pengguna</strong>
+        <small id="sidebar-profile-role">Role</small>
+      </div>
+
+      <span class="profile-chevron">⌄</span>
+    </button>
+
+    <div class="sidebar-profile-menu" id="sidebar-profile-menu" hidden>
+      <button type="button" data-page="profil">Profil Saya</button>
+      <button type="button" data-open="changepassword">Ganti Password</button>
+      <button type="button" data-action="logout" class="logout-menu">Keluar</button>
+    </div>
+  </div>
+
+  <p class="side-label">MENU UTAMA</p>
+
+  <nav id="sidebar-nav" aria-label="Menu utama"></nav>
+
+  <div class="sidebar-foot">
+    Sistem Manajemen Operasional<br>
+    <strong>RM Minang Raya</strong>
+  </div>
+</aside>
+    <div class="workspace">
+      <header class="topbar">
+        <img class="mobile-logo" src="assets/logo.png" alt="SIMRAYA">
+        <span class="breadcrumb">SIMRAYA <span>/</span> <strong id="breadcrumb"></strong></span>
+        <div class="account"><div class="avatar" aria-hidden="true">S</div><div><strong id="account-name"></strong><small id="account-role"></small></div></div>
+      </header>
+      <main class="main-content">
+        <div class="page-heading">
+          <div><p class="overline">SIMRAYA &nbsp; / &nbsp; OPERASIONAL</p><h1 id="page-title"></h1><p id="page-subtitle"></p></div>
+          <label class="outlet-selector">Outlet <select id="outlet-select" aria-label="Pilih outlet"></select></label>
+        </div>
+        <div id="app-error" class="alert error" role="alert" hidden></div>
+        <div id="view"></div>
+      </main>
+    </div>
+    <nav id="mobile-nav" class="mobile-nav" aria-label="Navigasi utama"></nav>
+  </div>
+  <dialog id="editor-dialog" aria-labelledby="editor-title">
+    <div class="dialog-heading"><div><p class="overline">SIMRAYA</p><h2 id="editor-title"></h2></div><button id="close-dialog" class="icon-button" type="button" aria-label="Tutup">×</button></div>
+    <form id="editor-form"><div id="editor-fields" class="form-grid"></div><p id="editor-error" class="form-error" role="alert"></p><div class="dialog-actions"><button type="button" class="button button-secondary" id="cancel-dialog">Batal</button><button type="submit" class="button button-primary">Simpan</button></div></form>
+  </dialog>
+  <dialog id="recipe-dialog" aria-labelledby="recipe-title">
+    <div class="dialog-heading"><div><p class="overline">SIMRAYA</p><h2 id="recipe-title">Resep</h2></div><button id="close-recipe" class="icon-button" type="button" aria-label="Tutup">×</button></div>
+    <div id="recipe-list"></div>
+    <form id="recipe-form" class="form-grid" style="margin-top:16px"><div id="recipe-fields"></div><p id="recipe-error" class="form-error" role="alert"></p><div class="dialog-actions"><button type="button" class="button button-secondary" id="cancel-recipe">Batal</button><button type="submit" class="button button-primary">Tambah bahan</button></div></form>
+  </dialog>
+  <dialog id="cart-dialog" aria-labelledby="cart-title">
+    <div class="dialog-heading"><div><p class="overline">SIMRAYA</p><h2 id="cart-title">Keranjang multi-menu</h2></div><button id="close-cart" class="icon-button" type="button" aria-label="Tutup">×</button></div>
+    <form id="cart-form"><div class="form-grid"><label>Outlet<select name="outlet" id="cart-outlet" required></select></label><label>Tanggal<input name="date" type="date" required></label><label>Metode bayar<select name="payment"><option>Tunai</option><option>QRIS</option><option>Transfer</option></select></label></div><div id="cart-rows" style="margin-top:16px"></div><button type="button" class="button button-secondary" id="cart-add-row" style="margin-top:12px">+ Tambah menu</button><p id="cart-total" style="margin-top:16px"><strong>Total: Rp 0</strong></p><p id="cart-error" class="form-error" role="alert"></p><div class="dialog-actions"><button type="button" class="button button-secondary" id="cancel-cart">Batal</button><button type="submit" class="button button-primary">Simpan semua</button></div></form>
+  </dialog>
+</body>
+</html>
