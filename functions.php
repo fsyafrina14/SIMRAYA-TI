@@ -308,6 +308,64 @@ function mutation(PDO $pdo, array $u, array $p): void {
             execute_sql($pdo, 'INSERT INTO mst_menus(menu_outlet_id,menu_item_name,menu_selling_price) VALUES(?,?,?)', [$oid, $name, num($p['price'] ?? null, 'Harga', 0, true)]);
             log_audit($pdo, $u, 'tambah', 'mst_menus', (int)$pdo->lastInsertId(), ['name' => $name]);
             break;
+
+case 'menu_batch':
+    $items = $p['items'] ?? null;
+
+    if (!is_array($items) || count($items) < 1 || count($items) > 50) {
+        fail('Minimal 1 dan maksimal 50 menu dalam sekali penyimpanan.');
+    }
+
+    $validated = [];
+    $seen = [];
+
+    // Validasi seluruh menu sebelum menyimpan.
+    foreach ($items as $item) {
+        if (!is_array($item)) {
+            fail('Format data menu tidak valid.');
+        }
+
+        $name = val($item['name'] ?? null, 'Nama menu');
+        $price = num($item['price'] ?? null, 'Harga', 0, true);
+
+        $key = function_exists('mb_strtolower')
+            ? mb_strtolower($name, 'UTF-8')
+            : strtolower($name);
+
+        if (isset($seen[$key])) {
+            fail('Ada nama menu yang sama dalam daftar input.');
+        }
+
+        $seen[$key] = true;
+
+        check_duplicate($pdo, 'menus', $oid, $name, null, 'Menu');
+
+        $validated[] = [
+            'name' => $name,
+            'price' => $price
+        ];
+    }
+
+    // Simpan seluruh menu setelah semua valid.
+    foreach ($validated as $item) {
+        execute_sql(
+            $pdo,
+            'INSERT INTO mst_menus(menu_outlet_id,menu_item_name,menu_selling_price) VALUES(?,?,?)',
+            [$oid, $item['name'], $item['price']]
+        );
+
+        log_audit(
+            $pdo,
+            $u,
+            'tambah',
+            'mst_menus',
+            (int)$pdo->lastInsertId(),
+            ['name' => $item['name'], 'price' => $item['price']]
+        );
+    }
+
+    break;
+
         case 'editmenu':
             $r = record($pdo, $u, 'menus', $p['id'] ?? null);
             $name = val($p['name'] ?? null, 'Menu');
