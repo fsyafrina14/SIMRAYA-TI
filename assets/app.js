@@ -211,7 +211,8 @@ function renderTransactions() {
   if (txPage > totalPages) txPage = totalPages;
   const pageItems = filtered.slice((txPage - 1) * perPage, txPage * perPage);
   const pager = `<div class="pager"><button class="button button-secondary button-small" data-tx-page="prev" ${txPage <= 1 ? 'disabled' : ''}>‹ Sebelumnya</button><span>Halaman ${txPage} dari ${totalPages} · ${filtered.length} transaksi</span><button class="button button-secondary button-small" data-tx-page="next" ${txPage >= totalPages ? 'disabled' : ''}>Berikutnya ›</button></div>`;
-  return `<div class="toolbar"><label>Cari menu/outlet<input id="search-filter" type="search" placeholder="Nama menu atau outlet" value="${escapeHtml(txSearch)}"></label><label>Metode bayar<select id="status-filter"><option value="">Semua</option><option ${txPayment === 'Tunai' ? 'selected' : ''}>Tunai</option><option ${txPayment === 'QRIS' ? 'selected' : ''}>QRIS</option><option ${txPayment === 'Transfer' ? 'selected' : ''}>Transfer</option></select></label><button class="button button-primary" data-open="transaction">+ Catat transaksi</button><button class="button button-secondary" data-open="cart">+ Keranjang multi-menu</button></div>${panel('Riwayat transaksi', 'Satu catatan berisi satu menu. Keranjang multi-menu tetap tersimpan per menu agar laporan per menu tetap akurat.', transactionsTable(pageItems))}${pager}`;
+  const createButton = data.user.role === 'owner' ? '' : '<button class="button button-primary" data-open="cart">+ Catat transaksi</button>';
+  return `<div class="toolbar"><label>Cari menu/outlet<input id="search-filter" type="search" placeholder="Nama menu atau outlet" value="${escapeHtml(txSearch)}"></label><label>Metode bayar<select id="status-filter"><option value="">Semua</option><option ${txPayment === 'Tunai' ? 'selected' : ''}>Tunai</option><option ${txPayment === 'QRIS' ? 'selected' : ''}>QRIS</option><option ${txPayment === 'Transfer' ? 'selected' : ''}>Transfer</option></select></label>${createButton}</div>${panel('Riwayat transaksi', 'Satu catatan berisi satu menu. Keranjang multi-menu tetap tersimpan per menu agar laporan per menu tetap akurat.', transactionsTable(pageItems))}${pager}`;
 }
 function renderMenus() {
   pageHeading('Menu', 'Kelola menu, harga, dan ketersediaan per outlet.');
@@ -493,6 +494,10 @@ function menuOptions(outlet) {
   return available.length ? available.map(menu => [menu.id, `${menu.name} — ${rupiah(menu.price)}`]) : [['', 'Tidak ada menu tersedia']];
 }
 function openEditor(kind, id) {
+  if (kind === 'transaction' && data.user.role === 'owner') {
+    alert('Owner hanya dapat melihat riwayat transaksi. Pencatatan dilakukan oleh Pegawai Outlet.');
+    return;
+  }
    if (
     kind === 'request' &&
     data.user.role === 'owner'
@@ -655,6 +660,10 @@ document.addEventListener('click', async event => {
     const profileMenu = element('sidebar-profile-menu');
     if (profileMenu) profileMenu.hidden = true;
 
+    if (button.dataset.open === 'cart' && data.user.role === 'owner') {
+      alert('Owner hanya dapat melihat riwayat transaksi. Pencatatan dilakukan oleh Pegawai Outlet.');
+      return;
+    }
     if (button.dataset.open === 'cart') {
       openCart();
     } else {

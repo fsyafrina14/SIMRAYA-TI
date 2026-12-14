@@ -515,6 +515,11 @@ function insert_transaction(
 
 function mutation(PDO $pdo, array $u, array $p): void {
     $action = $p['action'] ?? '';
+    // Pencatatan transaksi hanya boleh dilakukan oleh Pegawai Outlet.
+    // Validasi server mencegah Owner melewati pembatasan antarmuka melalui API.
+    if (in_array($action, ['transaction', 'transaction_batch'], true) && ($u['role'] ?? '') === 'owner') {
+        throw new DomainException('Owner tidak dapat mencatat transaksi. Pencatatan dilakukan oleh Pegawai Outlet.');
+    }
     $oid = null;
 
     if (in_array($action, [
