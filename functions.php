@@ -970,6 +970,63 @@ function mutation(PDO $pdo, array $u, array $p): void {
 
             $status = $action === 'approve' ? 'Disetujui' : 'Ditolak';
 
+            // Saat disetujui, tambahkan jumlah pengajuan ke stok outlet terkait.
+            // Seluruh proses berjalan dalam transaksi database yang sama agar
+            // status dan stok tidak terpisah jika salah satu query gagal.
+            if ($action === 'approve') {
+                $request_qty = (float)$r['qty'];
+                $stock_rows = query_rows(
+                    $pdo,
+                    'SELECT stock_id AS id, stock_on_hand_qty AS qty
+                    FROM inv_stocks
+                    WHERE stock_outlet_id=? AND stock_material_name=?
+                    FOR UPDATE',
+                    [(int)$r['outlet_id'], $r['name']]
+                );
+
+                if ($stock_rows) {
+                    $stock_id = (int)$stock_rows[0]['id'];
+                    $previous_qty = (float)$stock_rows[0]['qty'];
+                    $new_qty = round($previous_qty + $request_qty, 2);
+
+                    execute_sql(
+                        $pdo,
+                        'UPDATE inv_stocks SET stock_on_hand_qty=? WHERE stock_id=?',
+                        [$new_qty, $stock_id]
+                    );
+                } else {
+                    // Bahan belum terdaftar di outlet: buat stok baru.
+                    $new_qty = $request_qty;
+                    execute_sql(
+                        $pdo,
+                        'INSERT INTO inv_stocks
+                        (stock_outlet_id, stock_material_name, stock_on_hand_qty,
+                        stock_uom_code, stock_reorder_point)
+                        VALUES(?,?,?,?,0)',
+                        [(int)$r['outlet_id'], $r['name'], $new_qty, $r['unit']]
+                    );
+                    $stock_id = (int)$pdo->lastInsertId();
+                    $previous_qty = 0.0;
+                }
+
+                log_audit(
+                    $pdo,
+                    $u,
+                    'stok_masuk_pengajuan',
+                    'inv_stocks',
+                    $stock_id,
+                    [
+                        'name' => $r['name'],
+                        'outlet_id' => (int)$r['outlet_id'],
+                        'previous_qty' => $previous_qty,
+                        'added_qty' => $request_qty,
+                        'new_qty' => $new_qty,
+                        'unit' => $r['unit'],
+                        'request_id' => (int)$r['id']
+                    ]
+                );
+            }
+
             execute_sql(
                 $pdo,
                 'UPDATE pengajuan_kebutuhan SET req_approval_status=? WHERE req_id=?',
@@ -982,7 +1039,12 @@ function mutation(PDO $pdo, array $u, array $p): void {
                 $action === 'approve' ? 'setujui' : 'tolak',
                 'pengajuan_kebutuhan',
                 $r['id'],
-                ['name' => $r['name'], 'status' => $status]
+                [
+                    'name' => $r['name'],
+                    'qty' => (float)$r['qty'],
+                    'unit' => $r['unit'],
+                    'status' => $status
+                ]
             );
             break;
 
