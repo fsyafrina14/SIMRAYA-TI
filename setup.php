@@ -28,21 +28,21 @@ try {
     $pdo = db();
     $command = $argv[1] ?? '';
     if ($command === 'setup') {
-        if ((int)$pdo->query('SELECT COUNT(*) FROM mst_users')->fetchColumn() !== 0) throw new RuntimeException('Setup sudah dilakukan.');
+        if ((int)$pdo->query('SELECT COUNT(*) FROM users')->fetchColumn() !== 0) throw new RuntimeException('Setup sudah dilakukan.');
         $outlet = text_input('Nama outlet pertama: ', 120);
         $username = strtolower(text_input('Username Owner: ', 100));
         $name = text_input('Nama Owner: ', 120);
         $password = password_input();
         $pdo->beginTransaction();
-        $q = $pdo->prepare('INSERT INTO mst_outlets(outlet_name) VALUES (?)');
+        $q = $pdo->prepare('INSERT INTO outlet(outlet_name) VALUES (?)');
         $q->execute([$outlet]);
-        $q = $pdo->prepare("INSERT INTO mst_users(user_login_name,user_full_name,user_password_hash,user_role_code,assigned_outlet_id) VALUES (?,?,?,'owner',NULL)");
+        $q = $pdo->prepare("INSERT INTO users(user_login_name,user_full_name,user_password_hash,user_role_code,assigned_outlet_id) VALUES (?,?,?,'owner',NULL)");
         $q->execute([$username,$name,$password]);
         $pdo->commit();
         echo "Setup selesai. Buka http://localhost/SIMRAYA-php/\n";
     }
     elseif ($command === 'add-outlet') {
-        $q = $pdo->prepare('INSERT INTO mst_outlets(outlet_name) VALUES (?)');
+        $q = $pdo->prepare('INSERT INTO outlet(outlet_name) VALUES (?)');
         $q->execute([text_input('Nama outlet: ',120)]);
         echo "Outlet ditambahkan.\n";
     }
@@ -53,16 +53,16 @@ try {
         if (!in_array($role,['owner','pegawai'],true)) throw new RuntimeException('Peran harus owner atau pegawai.');
         $oid = null;
         if ($role === 'pegawai') {
-            foreach ($pdo->query('SELECT outlet_id,outlet_name FROM mst_outlets ORDER BY outlet_id') as $outlet) echo $outlet['outlet_id'] . ': ' . $outlet['outlet_name'] . "\n";
+            foreach ($pdo->query('SELECT outlet_id,outlet_name FROM outlet ORDER BY outlet_id') as $outlet) echo $outlet['outlet_id'] . ': ' . $outlet['outlet_name'] . "\n";
             $raw = prompt('Nomor outlet: ');
             if (!ctype_digit($raw) || (int)$raw < 1) throw new RuntimeException('Nomor outlet tidak valid.');
-            $q=$pdo->prepare('SELECT outlet_id FROM mst_outlets WHERE outlet_id=?');
+            $q=$pdo->prepare('SELECT outlet_id FROM outlet WHERE outlet_id=?');
             $q->execute([(int)$raw]);
             $oid=$q->fetchColumn();
             if (!$oid) throw new RuntimeException('Outlet tidak ditemukan.');
         }
         $password=password_input();
-        $q=$pdo->prepare('INSERT INTO mst_users(user_login_name,user_full_name,user_password_hash,user_role_code,assigned_outlet_id) VALUES (?,?,?,?,?)');
+        $q=$pdo->prepare('INSERT INTO users(user_login_name,user_full_name,user_password_hash,user_role_code,assigned_outlet_id) VALUES (?,?,?,?,?)');
         $q->execute([$username,$name,$password,$role,$oid]);
         echo "Akun ditambahkan.\n";
     }

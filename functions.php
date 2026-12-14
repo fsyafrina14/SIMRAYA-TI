@@ -11,7 +11,7 @@ function respond(int $status, array $payload): void {
     exit;
 }
 
-function fail(string $message): void {
+function fail(string $message): never {
     throw new InvalidArgumentException($message);
 }
 
@@ -138,7 +138,7 @@ function current_user(PDO $pdo): ?array {
         'SELECT user_id AS id, user_login_name AS username,
         user_full_name AS name, user_role_code AS role,
         assigned_outlet_id AS outlet_id
-        FROM mst_users WHERE user_id=?',
+        FROM users WHERE user_id=?',
         [(int)$_SESSION['user_id']]
     );
 
@@ -155,7 +155,7 @@ function fetch_data(PDO $pdo, array $user): array {
 
     $outlets = query_rows(
         $pdo,
-        'SELECT outlet_name AS name FROM mst_outlets'
+        'SELECT outlet_name AS name FROM outlet'
         . ($owner ? '' : ' WHERE outlet_id=?')
         . ' ORDER BY outlet_name',
         $params
@@ -166,8 +166,8 @@ function fetch_data(PDO $pdo, array $user): array {
         'SELECT m.menu_id AS id, o.outlet_name AS outlet,
         m.menu_item_name AS name, m.menu_selling_price AS price,
         m.menu_is_available AS available
-        FROM mst_menus m
-        JOIN mst_outlets o ON o.outlet_id=m.menu_outlet_id'
+        FROM menus m
+        JOIN outlet o ON o.outlet_id=m.menu_outlet_id'
         . ($owner ? '' : ' WHERE m.menu_outlet_id=?')
         . ' ORDER BY m.menu_id DESC',
         $params
@@ -179,15 +179,15 @@ function fetch_data(PDO $pdo, array $user): array {
         s.stock_material_name AS name, s.stock_on_hand_qty AS qty,
         s.stock_uom_code AS unit, s.stock_reorder_point AS min
         FROM inv_stocks s
-        JOIN mst_outlets o ON o.outlet_id=s.stock_outlet_id'
+        JOIN outlet o ON o.outlet_id=s.stock_outlet_id'
         . ($owner ? '' : ' WHERE s.stock_outlet_id=?')
         . ' ORDER BY s.stock_id DESC',
         $params
     );
 
     $tx_sub = $owner
-        ? 'SELECT * FROM trx_sales_orders ORDER BY sales_tx_id DESC LIMIT 1000'
-        : 'SELECT * FROM trx_sales_orders WHERE sales_outlet_id=? ORDER BY sales_tx_id DESC LIMIT 1000';
+        ? 'SELECT * FROM transaksi ORDER BY sales_tx_id DESC LIMIT 1000'
+        : 'SELECT * FROM transaksi WHERE sales_outlet_id=? ORDER BY sales_tx_id DESC LIMIT 1000';
 
     $tx = query_rows(
         $pdo,
@@ -196,7 +196,7 @@ function fetch_data(PDO $pdo, array $user): array {
         x.sales_order_qty AS qty, x.sales_unit_price_snapshot AS price,
         x.sales_payment_method AS payment, x.sales_menu_id AS menu_id
         FROM (' . $tx_sub . ') x
-        JOIN mst_outlets o ON o.outlet_id=x.sales_outlet_id
+        JOIN outlet o ON o.outlet_id=x.sales_outlet_id
         ORDER BY x.sales_tx_id',
         $params
     );
@@ -211,14 +211,14 @@ function fetch_data(PDO $pdo, array $user): array {
         x.expense_posting_date AS date, x.expense_description AS name,
         x.expense_total_amount AS amount
         FROM (' . $exp_sub . ') x
-        JOIN mst_outlets o ON o.outlet_id=x.expense_outlet_id
+        JOIN outlet o ON o.outlet_id=x.expense_outlet_id
         ORDER BY x.expense_id',
         $params
     );
 
     $req_sub = $owner
-        ? 'SELECT * FROM prc_requisitions ORDER BY req_id DESC LIMIT 1000'
-        : 'SELECT * FROM prc_requisitions WHERE req_outlet_id=? ORDER BY req_id DESC LIMIT 1000';
+        ? 'SELECT * FROM pengajuan_kebutuhan ORDER BY req_id DESC LIMIT 1000'
+        : 'SELECT * FROM pengajuan_kebutuhan WHERE req_outlet_id=? ORDER BY req_id DESC LIMIT 1000';
 
     $requests = query_rows(
         $pdo,
@@ -227,7 +227,7 @@ function fetch_data(PDO $pdo, array $user): array {
         x.req_requested_qty AS qty, x.req_uom_code AS unit,
         x.req_approval_status AS status
         FROM (' . $req_sub . ') x
-        JOIN mst_outlets o ON o.outlet_id=x.req_outlet_id
+        JOIN outlet o ON o.outlet_id=x.req_outlet_id
         ORDER BY x.req_id',
         $params
     );
@@ -237,8 +237,8 @@ function fetch_data(PDO $pdo, array $user): array {
         'SELECT r.recipe_id AS id, r.recipe_menu_id AS menu_id,
         m.menu_item_name AS menu, s.stock_material_name AS stock,
         s.stock_uom_code AS unit, r.recipe_usage_qty AS qty_per
-        FROM bom_recipes r
-        JOIN mst_menus m ON m.menu_id=r.recipe_menu_id
+        FROM resep r
+        JOIN menus m ON m.menu_id=r.recipe_menu_id
         JOIN inv_stocks s ON s.stock_id=r.recipe_stock_id'
         . ($owner ? '' : ' WHERE m.menu_outlet_id=?')
         . ' ORDER BY m.menu_item_name, s.stock_material_name',
@@ -261,13 +261,13 @@ function fetch_data(PDO $pdo, array $user): array {
         'SELECT u.user_id AS id, u.user_login_name AS username,
         u.user_full_name AS name, u.user_role_code AS role,
         o.outlet_name AS outlet
-        FROM mst_users u
-        LEFT JOIN mst_outlets o ON o.outlet_id=u.assigned_outlet_id
+        FROM users u
+        LEFT JOIN outlet o ON o.outlet_id=u.assigned_outlet_id
         ORDER BY u.user_id'
     ) : [];
 
     $outlet_list = $owner
-        ? query_rows($pdo, 'SELECT outlet_id AS id, outlet_name AS name FROM mst_outlets ORDER BY outlet_name')
+        ? query_rows($pdo, 'SELECT outlet_id AS id, outlet_name AS name FROM outlet ORDER BY outlet_name')
         : [];
 
     foreach ($menus as &$x) {
@@ -349,7 +349,7 @@ function fetch_data(PDO $pdo, array $user): array {
 function outlet_id(PDO $pdo, array $user, mixed $name): int {
     $rows = query_rows(
         $pdo,
-        'SELECT outlet_id AS id FROM mst_outlets WHERE outlet_name=?',
+        'SELECT outlet_id AS id FROM outlet WHERE outlet_name=?',
         [val($name, 'Outlet')]
     );
 
@@ -366,10 +366,10 @@ function outlet_id(PDO $pdo, array $user, mixed $name): int {
 
 function record(PDO $pdo, array $user, string $table, mixed $id): array {
     $queries = [
-        'menus' => 'SELECT menu_id AS id, menu_outlet_id AS outlet_id, menu_item_name AS name, menu_selling_price AS price, menu_is_available AS available FROM mst_menus WHERE menu_id=? FOR UPDATE',
+        'menus' => 'SELECT menu_id AS id, menu_outlet_id AS outlet_id, menu_item_name AS name, menu_selling_price AS price, menu_is_available AS available FROM menus WHERE menu_id=? FOR UPDATE',
         'stocks' => 'SELECT stock_id AS id, stock_outlet_id AS outlet_id, stock_material_name AS name, stock_on_hand_qty AS qty, stock_uom_code AS unit, stock_reorder_point AS minimum FROM inv_stocks WHERE stock_id=? FOR UPDATE',
-        'requests' => 'SELECT req_id AS id, req_outlet_id AS outlet_id, req_needed_date AS date, req_item_description AS name, req_requested_qty AS qty, req_uom_code AS unit, req_approval_status AS status, req_requester_user_id AS user_id FROM prc_requisitions WHERE req_id=? FOR UPDATE',
-        'transactions' => 'SELECT sales_tx_id AS id, sales_outlet_id AS outlet_id, sales_posting_date AS date, sales_menu_snapshot_name AS menu_name, sales_order_qty AS qty, sales_unit_price_snapshot AS price, sales_cashier_user_id AS user_id, sales_payment_method AS payment_method, sales_menu_id AS menu_id FROM trx_sales_orders WHERE sales_tx_id=? FOR UPDATE',
+        'requests' => 'SELECT req_id AS id, req_outlet_id AS outlet_id, req_needed_date AS date, req_item_description AS name, req_requested_qty AS qty, req_uom_code AS unit, req_approval_status AS status, req_requester_user_id AS user_id FROM pengajuan_kebutuhan WHERE req_id=? FOR UPDATE',
+        'transactions' => 'SELECT sales_tx_id AS id, sales_outlet_id AS outlet_id, sales_posting_date AS date, sales_menu_snapshot_name AS menu_name, sales_order_qty AS qty, sales_unit_price_snapshot AS price, sales_cashier_user_id AS user_id, sales_payment_method AS payment_method, sales_menu_id AS menu_id FROM transaksi WHERE sales_tx_id=? FOR UPDATE',
         'expenses' => 'SELECT expense_id AS id, expense_outlet_id AS outlet_id, expense_posting_date AS date, expense_description AS name, expense_total_amount AS amount, expense_recorded_by_user_id AS user_id FROM fin_expenses WHERE expense_id=? FOR UPDATE'
     ];
 
@@ -396,7 +396,7 @@ function check_duplicate(
     string $label
 ): void {
     if ($table === 'menus') {
-        $sql = 'SELECT menu_id FROM mst_menus WHERE menu_outlet_id=? AND menu_item_name=?';
+        $sql = 'SELECT menu_id FROM menus WHERE menu_outlet_id=? AND menu_item_name=?';
         $id_col = 'menu_id';
     } elseif ($table === 'stocks') {
         $sql = 'SELECT stock_id FROM inv_stocks WHERE stock_outlet_id=? AND stock_material_name=?';
@@ -423,7 +423,7 @@ function adjust_stock(PDO $pdo, int $menu_id, int $qty_delta, int $outlet_id): v
     $recipes = query_rows(
         $pdo,
         'SELECT recipe_stock_id AS stock_id, recipe_usage_qty AS qty_per
-        FROM bom_recipes WHERE recipe_menu_id=?',
+        FROM resep WHERE recipe_menu_id=?',
         [$menu_id]
     );
 
@@ -477,7 +477,7 @@ function insert_transaction(
 
     execute_sql(
         $pdo,
-        'INSERT INTO trx_sales_orders
+        'INSERT INTO transaksi
         (sales_outlet_id,sales_posting_date,sales_menu_snapshot_name,
         sales_order_qty,sales_unit_price_snapshot,sales_cashier_user_id,
         sales_payment_method,sales_menu_id)
@@ -500,7 +500,7 @@ function insert_transaction(
         $pdo,
         $u,
         'tambah',
-        'trx_sales_orders',
+        'transaksi',
         $id,
         [
             'menu' => $menu['name'],
@@ -532,11 +532,11 @@ function mutation(PDO $pdo, array $u, array $p): void {
 
             execute_sql(
                 $pdo,
-                'INSERT INTO mst_menus(menu_outlet_id,menu_item_name,menu_selling_price) VALUES(?,?,?)',
+                'INSERT INTO menus(menu_outlet_id,menu_item_name,menu_selling_price) VALUES(?,?,?)',
                 [$oid, $name, num($p['price'] ?? null, 'Harga', 0, true)]
             );
 
-            log_audit($pdo, $u, 'tambah', 'mst_menus', (int)$pdo->lastInsertId(), ['name' => $name]);
+            log_audit($pdo, $u, 'tambah', 'menus', (int)$pdo->lastInsertId(), ['name' => $name]);
             break;
 
         case 'menu_batch':
@@ -578,7 +578,7 @@ function mutation(PDO $pdo, array $u, array $p): void {
             foreach ($validated as $item) {
                 execute_sql(
                     $pdo,
-                    'INSERT INTO mst_menus(menu_outlet_id,menu_item_name,menu_selling_price) VALUES(?,?,?)',
+                    'INSERT INTO menus(menu_outlet_id,menu_item_name,menu_selling_price) VALUES(?,?,?)',
                     [$oid, $item['name'], $item['price']]
                 );
 
@@ -586,7 +586,7 @@ function mutation(PDO $pdo, array $u, array $p): void {
                     $pdo,
                     $u,
                     'tambah',
-                    'mst_menus',
+                    'menus',
                     (int)$pdo->lastInsertId(),
                     ['name' => $item['name'], 'price' => $item['price']]
                 );
@@ -602,11 +602,11 @@ function mutation(PDO $pdo, array $u, array $p): void {
 
             execute_sql(
                 $pdo,
-                'UPDATE mst_menus SET menu_item_name=?,menu_selling_price=? WHERE menu_id=?',
+                'UPDATE menus SET menu_item_name=?,menu_selling_price=? WHERE menu_id=?',
                 [$name, num($p['price'] ?? null, 'Harga', 0, true), $r['id']]
             );
 
-            log_audit($pdo, $u, 'ubah', 'mst_menus', $r['id'], [
+            log_audit($pdo, $u, 'ubah', 'menus', $r['id'], [
                 'dari' => $r['name'] . ' Rp' . $r['price'],
                 'ke' => $name . ' Rp' . $p['price']
             ]);
@@ -617,11 +617,11 @@ function mutation(PDO $pdo, array $u, array $p): void {
 
             execute_sql(
                 $pdo,
-                'UPDATE mst_menus SET menu_is_available=? WHERE menu_id=?',
+                'UPDATE menus SET menu_is_available=? WHERE menu_id=?',
                 [(int)!$r['available'], $r['id']]
             );
 
-            log_audit($pdo, $u, 'ubah', 'mst_menus', $r['id'], [
+            log_audit($pdo, $u, 'ubah', 'menus', $r['id'], [
                 'menu' => $r['name'],
                 'status' => $r['available'] ? 'Habis' : 'Tersedia'
             ]);
@@ -630,10 +630,10 @@ function mutation(PDO $pdo, array $u, array $p): void {
         case 'deletemenu':
             $r = record($pdo, $u, 'menus', $p['id'] ?? null);
 
-            execute_sql($pdo, 'DELETE FROM bom_recipes WHERE recipe_menu_id=?', [$r['id']]);
-            execute_sql($pdo, 'DELETE FROM mst_menus WHERE menu_id=?', [$r['id']]);
+            execute_sql($pdo, 'DELETE FROM resep WHERE recipe_menu_id=?', [$r['id']]);
+            execute_sql($pdo, 'DELETE FROM menus WHERE menu_id=?', [$r['id']]);
 
-            log_audit($pdo, $u, 'hapus', 'mst_menus', $r['id'], [
+            log_audit($pdo, $u, 'hapus', 'menus', $r['id'], [
                 'menu' => $r['name'],
                 'price' => (int)$r['price']
             ]);
@@ -689,7 +689,7 @@ function mutation(PDO $pdo, array $u, array $p): void {
         case 'deletestock':
             $r = record($pdo, $u, 'stocks', $p['id'] ?? null);
 
-            if (query_rows($pdo, 'SELECT recipe_id FROM bom_recipes WHERE recipe_stock_id=? LIMIT 1', [$r['id']])) {
+            if (query_rows($pdo, 'SELECT recipe_id FROM resep WHERE recipe_stock_id=? LIMIT 1', [$r['id']])) {
                 fail('Bahan masih dipakai di resep, hapus resepnya dulu.');
             }
 
@@ -712,7 +712,7 @@ function mutation(PDO $pdo, array $u, array $p): void {
 
             if (query_rows(
                 $pdo,
-                'SELECT recipe_id FROM bom_recipes WHERE recipe_menu_id=? AND recipe_stock_id=?',
+                'SELECT recipe_id FROM resep WHERE recipe_menu_id=? AND recipe_stock_id=?',
                 [$menu['id'], $stock['id']]
             )) {
                 fail('Bahan ini sudah ada di resep menu tersebut.');
@@ -722,11 +722,11 @@ function mutation(PDO $pdo, array $u, array $p): void {
 
             execute_sql(
                 $pdo,
-                'INSERT INTO bom_recipes(recipe_menu_id,recipe_stock_id,recipe_usage_qty) VALUES(?,?,?)',
+                'INSERT INTO resep(recipe_menu_id,recipe_stock_id,recipe_usage_qty) VALUES(?,?,?)',
                 [$menu['id'], $stock['id'], $qty_per]
             );
 
-            log_audit($pdo, $u, 'tambah', 'bom_recipes', (int)$pdo->lastInsertId(), [
+            log_audit($pdo, $u, 'tambah', 'resep', (int)$pdo->lastInsertId(), [
                 'menu' => $menu['name'],
                 'bahan' => $stock['name'],
                 'qty_per' => $qty_per,
@@ -739,8 +739,8 @@ function mutation(PDO $pdo, array $u, array $p): void {
                 $pdo,
                 'SELECT r.recipe_id AS id, r.recipe_menu_id AS menu_id,
                 r.recipe_stock_id AS stock_id, m.menu_outlet_id AS outlet_id
-                FROM bom_recipes r
-                JOIN mst_menus m ON m.menu_id=r.recipe_menu_id
+                FROM resep r
+                JOIN menus m ON m.menu_id=r.recipe_menu_id
                 WHERE r.recipe_id=? FOR UPDATE',
                 [num($p['id'] ?? null, 'ID', 1, true)]
             );
@@ -752,9 +752,9 @@ function mutation(PDO $pdo, array $u, array $p): void {
                 throw new DomainException('Data outlet lain tidak diizinkan.');
             }
 
-            execute_sql($pdo, 'DELETE FROM bom_recipes WHERE recipe_id=?', [$rows[0]['id']]);
+            execute_sql($pdo, 'DELETE FROM resep WHERE recipe_id=?', [$rows[0]['id']]);
 
-            log_audit($pdo, $u, 'hapus', 'bom_recipes', $rows[0]['id'], [
+            log_audit($pdo, $u, 'hapus', 'resep', $rows[0]['id'], [
                 'menu_id' => (int)$rows[0]['menu_id'],
                 'stock_id' => (int)$rows[0]['stock_id']
             ]);
@@ -823,12 +823,12 @@ function mutation(PDO $pdo, array $u, array $p): void {
 
             execute_sql(
                 $pdo,
-                'UPDATE trx_sales_orders SET sales_order_qty=?,
+                'UPDATE transaksi SET sales_order_qty=?,
                 sales_posting_date=?,sales_payment_method=? WHERE sales_tx_id=?',
                 [$new_qty, $new_date, $new_payment, $r['id']]
             );
 
-            log_audit($pdo, $u, 'ubah', 'trx_sales_orders', $r['id'], [
+            log_audit($pdo, $u, 'ubah', 'transaksi', $r['id'], [
                 'dari' => $r['menu_name'] . ' x' . $r['qty'],
                 'ke' => $r['menu_name'] . ' x' . $new_qty
             ]);
@@ -841,9 +841,9 @@ function mutation(PDO $pdo, array $u, array $p): void {
                 adjust_stock($pdo, (int)$r['menu_id'], -(int)$r['qty'], (int)$r['outlet_id']);
             }
 
-            execute_sql($pdo, 'DELETE FROM trx_sales_orders WHERE sales_tx_id=?', [$r['id']]);
+            execute_sql($pdo, 'DELETE FROM transaksi WHERE sales_tx_id=?', [$r['id']]);
 
-            log_audit($pdo, $u, 'hapus', 'trx_sales_orders', $r['id'], [
+            log_audit($pdo, $u, 'hapus', 'transaksi', $r['id'], [
                 'menu' => $r['menu_name'],
                 'qty' => (int)$r['qty'],
                 'total' => (int)$r['qty'] * (int)$r['price']
@@ -913,7 +913,7 @@ function mutation(PDO $pdo, array $u, array $p): void {
 
             execute_sql(
                 $pdo,
-                'INSERT INTO prc_requisitions
+                'INSERT INTO pengajuan_kebutuhan
                 (req_outlet_id,req_needed_date,req_item_description,
                 req_requested_qty,req_uom_code,req_requester_user_id)
                 VALUES(?,?,?,?,?,?)',
@@ -931,7 +931,7 @@ function mutation(PDO $pdo, array $u, array $p): void {
                 $pdo,
                 $u,
                 'tambah',
-                'prc_requisitions',
+                'pengajuan_kebutuhan',
                 (int)$pdo->lastInsertId(),
                 ['name' => $p['name']]
             );
@@ -948,9 +948,9 @@ function mutation(PDO $pdo, array $u, array $p): void {
                 throw new DomainException('Hanya pengaju yang bisa membatalkan pengajuan ini.');
             }
 
-            execute_sql($pdo, 'DELETE FROM prc_requisitions WHERE req_id=?', [$r['id']]);
+            execute_sql($pdo, 'DELETE FROM pengajuan_kebutuhan WHERE req_id=?', [$r['id']]);
 
-            log_audit($pdo, $u, 'hapus', 'prc_requisitions', $r['id'], [
+            log_audit($pdo, $u, 'hapus', 'pengajuan_kebutuhan', $r['id'], [
                 'name' => $r['name'],
                 'qty' => (float)$r['qty']
             ]);
@@ -972,7 +972,7 @@ function mutation(PDO $pdo, array $u, array $p): void {
 
             execute_sql(
                 $pdo,
-                'UPDATE prc_requisitions SET req_approval_status=? WHERE req_id=?',
+                'UPDATE pengajuan_kebutuhan SET req_approval_status=? WHERE req_id=?',
                 [$status, $r['id']]
             );
 
@@ -980,7 +980,7 @@ function mutation(PDO $pdo, array $u, array $p): void {
                 $pdo,
                 $u,
                 $action === 'approve' ? 'setujui' : 'tolak',
-                'prc_requisitions',
+                'pengajuan_kebutuhan',
                 $r['id'],
                 ['name' => $r['name'], 'status' => $status]
             );
@@ -993,13 +993,13 @@ function mutation(PDO $pdo, array $u, array $p): void {
 
             $name = val($p['name'] ?? null, 'Outlet');
 
-            if (query_rows($pdo, 'SELECT outlet_id FROM mst_outlets WHERE outlet_name=?', [$name])) {
+            if (query_rows($pdo, 'SELECT outlet_id FROM outlet WHERE outlet_name=?', [$name])) {
                 fail('Outlet sudah ada.');
             }
 
-            execute_sql($pdo, 'INSERT INTO mst_outlets(outlet_name) VALUES(?)', [$name]);
+            execute_sql($pdo, 'INSERT INTO outlet(outlet_name) VALUES(?)', [$name]);
 
-            log_audit($pdo, $u, 'tambah', 'mst_outlets', (int)$pdo->lastInsertId(), ['name' => $name]);
+            log_audit($pdo, $u, 'tambah', 'outlet', (int)$pdo->lastInsertId(), ['name' => $name]);
             break;
 
         case 'editoutlet':
@@ -1010,7 +1010,7 @@ function mutation(PDO $pdo, array $u, array $p): void {
             $rows = query_rows(
                 $pdo,
                 'SELECT outlet_id AS id, outlet_name AS name
-                FROM mst_outlets WHERE outlet_id=? FOR UPDATE',
+                FROM outlet WHERE outlet_id=? FOR UPDATE',
                 [num($p['id'] ?? null, 'ID', 1, true)]
             );
 
@@ -1020,7 +1020,7 @@ function mutation(PDO $pdo, array $u, array $p): void {
 
             if (query_rows(
                 $pdo,
-                'SELECT outlet_id FROM mst_outlets WHERE outlet_name=? AND outlet_id<>?',
+                'SELECT outlet_id FROM outlet WHERE outlet_name=? AND outlet_id<>?',
                 [$name, $rows[0]['id']]
             )) {
                 fail('Outlet sudah ada.');
@@ -1028,11 +1028,11 @@ function mutation(PDO $pdo, array $u, array $p): void {
 
             execute_sql(
                 $pdo,
-                'UPDATE mst_outlets SET outlet_name=? WHERE outlet_id=?',
+                'UPDATE outlet SET outlet_name=? WHERE outlet_id=?',
                 [$name, $rows[0]['id']]
             );
 
-            log_audit($pdo, $u, 'ubah', 'mst_outlets', $rows[0]['id'], [
+            log_audit($pdo, $u, 'ubah', 'outlet', $rows[0]['id'], [
                 'dari' => $rows[0]['name'],
                 'ke' => $name
             ]);
@@ -1046,19 +1046,19 @@ function mutation(PDO $pdo, array $u, array $p): void {
             $rows = query_rows(
                 $pdo,
                 'SELECT outlet_id AS id, outlet_name AS name
-                FROM mst_outlets WHERE outlet_id=? FOR UPDATE',
+                FROM outlet WHERE outlet_id=? FOR UPDATE',
                 [num($p['id'] ?? null, 'ID', 1, true)]
             );
 
             if (!$rows) fail('Data tidak ditemukan.');
 
             $checks = [
-                'menus' => ['mst_menus', 'menu_outlet_id'],
+                'menus' => ['menus', 'menu_outlet_id'],
                 'stocks' => ['inv_stocks', 'stock_outlet_id'],
-                'transactions' => ['trx_sales_orders', 'sales_outlet_id'],
+                'transactions' => ['transaksi', 'sales_outlet_id'],
                 'expenses' => ['fin_expenses', 'expense_outlet_id'],
-                'requests' => ['prc_requisitions', 'req_outlet_id'],
-                'users' => ['mst_users', 'assigned_outlet_id']
+                'requests' => ['pengajuan_kebutuhan', 'req_outlet_id'],
+                'users' => ['users', 'assigned_outlet_id']
             ];
 
             foreach ($checks as $label => [$tbl, $col]) {
@@ -1073,9 +1073,9 @@ function mutation(PDO $pdo, array $u, array $p): void {
                 }
             }
 
-            execute_sql($pdo, 'DELETE FROM mst_outlets WHERE outlet_id=?', [$rows[0]['id']]);
+            execute_sql($pdo, 'DELETE FROM outlet WHERE outlet_id=?', [$rows[0]['id']]);
 
-            log_audit($pdo, $u, 'hapus', 'mst_outlets', $rows[0]['id'], [
+            log_audit($pdo, $u, 'hapus', 'outlet', $rows[0]['id'], [
                 'name' => $rows[0]['name']
             ]);
             break;
@@ -1087,7 +1087,7 @@ function mutation(PDO $pdo, array $u, array $p): void {
 
             $username = strtolower(val($p['username'] ?? null, 'Username', 100));
 
-            if (query_rows($pdo, 'SELECT user_id FROM mst_users WHERE user_login_name=?', [$username])) {
+            if (query_rows($pdo, 'SELECT user_id FROM users WHERE user_login_name=?', [$username])) {
                 fail('Username sudah dipakai.');
             }
 
@@ -1105,7 +1105,7 @@ function mutation(PDO $pdo, array $u, array $p): void {
 
             execute_sql(
                 $pdo,
-                'INSERT INTO mst_users
+                'INSERT INTO users
                 (user_login_name,user_full_name,user_password_hash,
                 user_role_code,assigned_outlet_id)
                 VALUES(?,?,?,?,?)',
@@ -1118,7 +1118,7 @@ function mutation(PDO $pdo, array $u, array $p): void {
                 ]
             );
 
-            log_audit($pdo, $u, 'tambah', 'mst_users', (int)$pdo->lastInsertId(), [
+            log_audit($pdo, $u, 'tambah', 'users', (int)$pdo->lastInsertId(), [
                 'username' => $username,
                 'role' => $role
             ]);
@@ -1139,7 +1139,7 @@ function mutation(PDO $pdo, array $u, array $p): void {
                 $pdo,
                 'SELECT user_id AS id, user_login_name AS username,
                 user_role_code AS role
-                FROM mst_users WHERE user_id=? FOR UPDATE',
+                FROM users WHERE user_id=? FOR UPDATE',
                 [$target_id]
             );
 
@@ -1151,16 +1151,16 @@ function mutation(PDO $pdo, array $u, array $p): void {
                 $target['role'] === 'owner' &&
                 (int)query_rows(
                     $pdo,
-                    "SELECT COUNT(*) AS n FROM mst_users WHERE user_role_code='owner'"
+                    "SELECT COUNT(*) AS n FROM users WHERE user_role_code='owner'"
                 )[0]['n'] <= 1
             ) {
                 fail('Owner terakhir tidak bisa dihapus.');
             }
 
             $user_checks = [
-                ['trx_sales_orders', 'sales_cashier_user_id'],
+                ['transaksi', 'sales_cashier_user_id'],
                 ['fin_expenses', 'expense_recorded_by_user_id'],
-                ['prc_requisitions', 'req_requester_user_id']
+                ['pengajuan_kebutuhan', 'req_requester_user_id']
             ];
 
             foreach ($user_checks as [$tbl, $col]) {
@@ -1175,9 +1175,9 @@ function mutation(PDO $pdo, array $u, array $p): void {
                 }
             }
 
-            execute_sql($pdo, 'DELETE FROM mst_users WHERE user_id=?', [$target_id]);
+            execute_sql($pdo, 'DELETE FROM users WHERE user_id=?', [$target_id]);
 
-            log_audit($pdo, $u, 'hapus', 'mst_users', $target_id, [
+            log_audit($pdo, $u, 'hapus', 'users', $target_id, [
                 'username' => $target['username'],
                 'role' => $target['role']
             ]);
@@ -1187,7 +1187,7 @@ function mutation(PDO $pdo, array $u, array $p): void {
             $rows = query_rows(
                 $pdo,
                 'SELECT user_id AS id, user_password_hash AS password_hash
-                FROM mst_users WHERE user_id=? FOR UPDATE',
+                FROM users WHERE user_id=? FOR UPDATE',
                 [(int)$u['id']]
             );
 
@@ -1202,11 +1202,11 @@ function mutation(PDO $pdo, array $u, array $p): void {
 
             execute_sql(
                 $pdo,
-                'UPDATE mst_users SET user_password_hash=? WHERE user_id=?',
+                'UPDATE users SET user_password_hash=? WHERE user_id=?',
                 [$hash, $u['id']]
             );
 
-            log_audit($pdo, $u, 'ubah', 'mst_users', $u['id'], [
+            log_audit($pdo, $u, 'ubah', 'users', $u['id'], [
                 'aksi' => 'ganti password'
             ]);
             break;

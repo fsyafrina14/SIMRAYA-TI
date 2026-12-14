@@ -8,14 +8,14 @@ require dirname(__DIR__) . '/db.php';
 try {
     $pdo = db();
     $tables = [
-        'mst_outlets',
-        'mst_users',
-        'mst_menus',
+        'outlet',
+        'users',
+        'menus',
         'inv_stocks',
-        'bom_recipes',
-        'trx_sales_orders',
+        'resep',
+        'transaksi',
         'fin_expenses',
-        'prc_requisitions',
+        'pengajuan_kebutuhan',
         'sys_audit_trails',
         'sec_login_throttles',
     ];

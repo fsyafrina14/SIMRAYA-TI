@@ -38,7 +38,7 @@ try {
         $pdo->exec('DELETE FROM sec_login_throttles WHERE throttle_attempted_at < DATE_SUB(NOW(), INTERVAL 15 MINUTE)');
         $count=query_rows($pdo,'SELECT COUNT(*) AS n FROM sec_login_throttles WHERE throttle_target_username=? AND throttle_attempted_at >= DATE_SUB(NOW(), INTERVAL 15 MINUTE)',[$username]);
         if ((int)$count[0]['n']>=10) respond(429,['error'=>'Terlalu banyak percobaan. Coba lagi setelah 15 menit.']);
-        $rows=query_rows($pdo,'SELECT user_id AS id, user_login_name AS username, user_full_name AS name, user_password_hash AS password_hash, user_role_code AS role, assigned_outlet_id AS outlet_id FROM mst_users WHERE user_login_name=?',[$username]);
+        $rows=query_rows($pdo,'SELECT user_id AS id, user_login_name AS username, user_full_name AS name, user_password_hash AS password_hash, user_role_code AS role, assigned_outlet_id AS outlet_id FROM users WHERE user_login_name=?',[$username]);
         if (!$rows || !password_verify($password,$rows[0]['password_hash'])) {
             execute_sql($pdo,'INSERT INTO sec_login_throttles(throttle_target_username,throttle_attempted_at) VALUES (?,NOW())',[$username]);
             respond(401,['error'=>'Username atau password salah.']);
@@ -49,7 +49,7 @@ try {
         $_SESSION['last_activity']=time();
         $_SESSION['csrf']=bin2hex(random_bytes(32));
         $u=current_user($pdo);
-        log_audit($pdo,$u,'login','mst_users',$u['id']);
+        log_audit($pdo,$u,'login','users',$u['id']);
         respond(200,fetch_data($pdo,$u));
     }
     $u=current_user($pdo);

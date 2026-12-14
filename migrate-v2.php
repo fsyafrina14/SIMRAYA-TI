@@ -15,7 +15,7 @@ function table_exists(PDO $pdo, string $table): bool {
 
 $pdo = db();
 try {
-    if (table_exists($pdo, 'mst_outlets') && table_exists($pdo, 'bom_recipes') && table_exists($pdo, 'sys_audit_trails')) {
+    if (table_exists($pdo, 'outlet') && table_exists($pdo, 'resep') && table_exists($pdo, 'sys_audit_trails')) {
         echo "Skema database sudah menggunakan Standar ERP Global v2 (10 tabel lengkap).\n";
         exit(0);
     }
